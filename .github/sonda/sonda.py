@@ -1,12 +1,27 @@
-import re, requests
-S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"})
-for js in ["/export/system/modules/it.gov.sogei.tributi.formatters/resources/js/main.js", "/export/system/modules/it.gov.sogei.tributi.formatters/resources/js/regprov.js"]:
-    t = S.get("https://www.finanze.gov.it" + js, timeout=60).text
-    print("== JS", js, len(t))
-    for m in sorted(set(re.findall(r'["\'`]((?:https?:)?/[^"\'`\s]{6,200})["\'`]', t))): print("   URL", m)
-    for k in ["captcha", "ajax", "fetch(", "TEFA", "tefa", "anno", "elenc"]:
-        for m in list(re.finditer(re.escape(k), t))[:3]:
-            print(f"   [{k}]", t[max(0, m.start()-200):m.end()+200].replace("\n", " "))
-r = S.get("https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Tributi-provinciali/regolamenti-e-tariffericerca/elenchi-generali-aggiornati-in-tempo-reale/", timeout=60)
-i = r.text.find("Elenchi generali aggiornati in tempo r")
-print("== HTML intorno", re.sub(r"\s+", " ", r.text[i:i+5000]))
+import re, requests, io
+S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36",
+    "Referer": "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Tributi-provinciali/regolamenti-e-tariffericerca/elenchi-generali-aggiornati-in-tempo-reale/"})
+t = S.get("https://www.finanze.gov.it/export/system/modules/it.gov.sogei.tributi.formatters/resources/js/main.js", timeout=60).text
+i = t.find("function download"); print("DOWNLOAD FN:", t[i:i+900].replace("\n", " "))
+i = t.find("function exportData"); print("EXPORT FN:", t[i:i+900].replace("\n", " "))
+p = S.get(S.headers["Referer"], timeout=60).text
+for m in re.findall(r'<li[^>]*data-anno[^>]*>.*?</li>', p, re.S)[:4]: print("LI:", re.sub(r"\s+", " ", m)[:400])
+for pre in ["https://www.finanze.gov.it", "https://www.finanze.gov.it/export"]:
+    for q in ["downloadxls.jsp?a=2026", "downloadxls.jsp?a=2025"]:
+        u = pre + "/system/modules/it.gov.sogei.tributi.formatters/formatters/" + q
+        try:
+            r = S.get(u, timeout=120); print("--", r.status_code, r.headers.get("content-type"), len(r.content), u); print("   ", r.content[:200])
+            if r.status_code == 200 and len(r.content) > 1000:
+                open("/tmp/x.bin", "wb").write(r.content)
+                try:
+                    import openpyxl
+                    wb = openpyxl.load_workbook(io.BytesIO(r.content), read_only=True)
+                    for ws in wb.worksheets:
+                        print("   SHEET", ws.title, ws.max_row)
+                        for j, row in enumerate(ws.iter_rows(values_only=True)):
+                            if j > 8: break
+                            print("     ", row)
+                except Exception as e:
+                    print("   non xlsx:", e)
+        except Exception as e:
+            print("ERR", u, e)
