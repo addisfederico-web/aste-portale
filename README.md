@@ -19,3 +19,9 @@ La ricerca del Portale è protetta da reCAPTCHA, quindi non viene interrogata in
 Un annuncio che non compare più negli export recenti è una vendita conclusa o rinviata: `ultima_vista` dice fino a quando era attivo.
 
 Nota d'uso: riprendere foto, perizie e testi integrali richiede di verificare le condizioni dei siti di pubblicità e dei professionisti delegati; nei documenti delle procedure possono comparire dati personali dei debitori, che non vanno ripubblicati. Fonte: Ministero della Giustizia - Portale delle Vendite Pubbliche.
+
+## Sfratti
+
+Provvedimenti di sfratto emessi (per morosità, finita locazione, necessità del locatore), richieste di esecuzione e sfratti eseguiti, per provincia (capoluogo e resto della provincia). Fonte: Ministero dell'Interno - Ufficio Centrale di Statistica, pubblicazione annuale.
+
+Il sito della fonte non risponde ai server di GitHub, quindi il file annuale si carica a mano nella cartella `importa/sfratti/` (Excel, CSV o PDF): il workflow `sfratti.yml` lo converte in CSV in `dati/sfratti/` e conserva l'originale in `dati/sfratti/originali/`.

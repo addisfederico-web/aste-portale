@@ -1,0 +1,3 @@
+Carica qui i file annuali del Ministero dell'Interno sui provvedimenti di sfratto
+(Excel .xls/.xlsx, CSV o PDF), così come scaricati. Il workflow "Importa sfratti"
+li converte in CSV in dati/sfratti/ e conserva l'originale in dati/sfratti/originali/.
