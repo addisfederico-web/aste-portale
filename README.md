@@ -1,4 +1,4 @@
-# aste-portale-immobiliare
+# aste-portale
 
 Storico degli annunci di vendite giudiziarie immobiliari dalla **Banca Dati Aste Giudiziarie** del Ministero della Giustizia (Portale delle Vendite Pubbliche): prezzo base, offerta minima, data della vendita, tribunale, procedura, ubicazione e tipologia del bene, link all'annuncio ufficiale.
 
