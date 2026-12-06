@@ -30,4 +30,6 @@ Provvedimenti di sfratto emessi per causa (necessità del locatore, finita locaz
 | `dati/sfratti/sfratti_regioni.csv` | stesse colonne per regione e per l'Italia |
 | `dati/sfratti/originali/` | file scaricati dal sito della fonte |
 
+La colonna `fonte` vale `pubblicazione` per i dati letti dai file del Ministero. Per il 2020 i file pubblicati dal Ministero sono danneggiati: totale, richieste di esecuzione e sfratti eseguiti sono ricavati dalle variazioni % pubblicate nell'edizione 2021 (`fonte` = ricavato dalle variazioni % dell'anno successivo), le cause restano vuote.
+
 Il sito della fonte non risponde ai server di GitHub: il file annuale (zip con Excel o PDF, così come scaricato) si carica a mano nella cartella `importa/sfratti/` e il workflow `sfratti.yml` ricostruisce le tabelle con tutti gli anni.

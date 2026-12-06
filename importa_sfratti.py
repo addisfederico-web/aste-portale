@@ -76,7 +76,8 @@ def da_valori(nome: str, valori: list) -> list | None:
     if abs(sum(v[0:6]) - v[6]) > 1:  # il totale deve tornare: altrimenti non è una riga della tabella
         return None
     return [int(v[0]), int(v[1]), int(v[2]), int(v[3]), int(v[4]), int(v[5]), int(v[6]),
-            "" if v[8] is None else int(v[8]), "" if v[10] is None else int(v[10])]
+            "" if v[8] is None else int(v[8]), "" if v[10] is None else int(v[10]),
+            [v[7], v[9], v[11]]]  # variazioni % sull'anno precedente (totale, richieste, eseguiti)
 
 
 def righe_excel(p: Path):
@@ -113,6 +114,23 @@ def righe_pdf(p: Path):
         x = da_valori(testo[-1], valori)
         if x:
             yield testo[-1].strip(), x
+
+
+def ricava_anni_mancanti(tab: dict) -> None:
+    """Se un anno manca (file della fonte danneggiati, come per il 2020) ma c'è l'anno successivo, ricava
+    totale, richieste di esecuzione e sfratti eseguiti dalle variazioni % pubblicate nell'anno successivo.
+    Le cause (capoluogo / resto provincia) restano vuote."""
+    anni = {a for a, _ in tab}
+    for (anno, k), (nome, v) in list(tab.items()):
+        prec = anno - 1
+        if prec in anni or (prec, k) in tab or prec < min(anni):
+            continue
+        var = v[9]
+        nuovo = [""] * 6
+        for valore, pct in ((v[6], var[0]), (v[7], var[1]), (v[8], var[2])):
+            ok = isinstance(valore, int) and pct is not None and pct > -100
+            nuovo.append(round(valore / (1 + pct / 100)) if ok else "")
+        tab[(prec, k)] = (nome, nuovo + [[None, None, None], "ricavato dalle variazioni % dell'anno successivo"])
 
 
 def province_istat() -> dict[str, tuple[str, str]]:
@@ -175,22 +193,24 @@ def main() -> int:
                         dest[(anno, k)] = (nome, valori)
                         n += 1
             print(f"{anno}: {n} righe da {p.name[:70]}")
+    ricava_anni_mancanti(province)
+    ricava_anni_mancanti(regioni)
     mappa = province_istat()
     with (OUT / "sfratti_province.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["anno", "provincia", "codice_provincia", "sigla"] + CAMPI)
+        w.writerow(["anno", "provincia", "codice_provincia", "sigla"] + CAMPI + ["fonte"])
         senza = set()
         for (anno, k), (nome, v) in sorted(province.items()):
             cod, sigla, ufficiale = mappa.get(ALIAS.get(k, k), mappa.get(k, ("", "", "")))
             pulito = re.sub(r"\s*\(.*$", "", nome).strip()
             if not cod:
                 senza.add(pulito)
-            w.writerow([anno, ufficiale or pulito, cod, sigla] + v)
+            w.writerow([anno, ufficiale or pulito, cod, sigla] + v[:9] + [v[10] if len(v) > 10 else "pubblicazione"])
     with (OUT / "sfratti_regioni.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["anno", "regione"] + CAMPI)
+        w.writerow(["anno", "regione"] + CAMPI + ["fonte"])
         for (anno, k), (nome, v) in sorted(regioni.items()):
-            w.writerow([anno, re.sub(r"\s*\(.*$", "", nome).strip()] + v)
+            w.writerow([anno, re.sub(r"\s*\(.*$", "", nome).strip()] + v[:9] + [v[10] if len(v) > 10 else "pubblicazione"])
     anni = sorted({a for a, _ in province})
     print(f"province: {len(province)} righe, anni {anni}")
     print(f"senza codice Istat (province soppresse o nomi diversi): {sorted(senza)}")
