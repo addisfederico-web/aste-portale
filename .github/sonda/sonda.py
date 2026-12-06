@@ -1,40 +1,35 @@
 import re, requests, time, io, zipfile
-S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36", "Accept-Language": "it-IT"})
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+S = requests.Session(); S.headers.update({"User-Agent": UA, "Accept-Language": "it-IT,it;q=0.9", "Accept": "text/html,application/xhtml+xml,*/*"})
 def get(u, **k):
-    t = time.time()
     try:
-        r = S.get(u, timeout=k.pop("timeout", 120), **k); print(f"-- {r.status_code} {len(r.content)} {time.time()-t:.0f}s {u[:170]}"); return r
+        r = S.get(u, timeout=k.pop("timeout", 300), **k); print(f"-- {r.status_code} {len(r.content)} {u[:170]}"); return r
     except Exception as e:
         print(f"-- ERR {str(e)[:120]} {u[:150]}"); return None
-def links(r, rx=r'href="([^"]+)"', filt=None, n=40):
-    if r is None or r.status_code != 200: return
-    for l in sorted(set(re.findall(rx, r.text))):
-        if not filt or re.search(filt, l, re.I): print("   ", l)
-print("######## ADDIZIONALE IRPEF")
-for u in ["https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/nuova_addcomirpef/download/tabella.htm?privacy=ok",
-          "https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addirpef_newDF/download/tabella.htm?privacy=ok"]:
-    links(get(u), filt=r"csv|zip|download|\.php")
+print("######## ADDIZIONALE")
+r = get("https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/nuova_addcomirpef/download/tabella.htm?privacy=ok")
+t = re.sub(r"<script.*?</script>|<style.*?</style>", "", r.text, flags=re.S)
+i = t.find("Elenchi generali"); print("   TESTO:", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t))[:200])
+for m in re.findall(r'(?:href|action|value|src)="([^"]+)"', r.text):
+    if re.search(r"csv|zip|php|download|anno", m, re.I): print("   L", m)
+for m in re.findall(r'<option[^>]*value="([^"]*)"[^>]*>([^<]*)', r.text)[:15]: print("   O", m)
+print("######## CAPACITA")
+r = get("https://www.finanze.gov.it/it/statistiche-fiscali/capacita-fiscale-dei-comuni/")
+for m in sorted(set(re.findall(r'href="([^"]+)"', r.text))):
+    if re.search(r"\.(xlsx|xls|csv|zip)|capacit", m, re.I): print("   ", m)
+print("######## TURISMO ZIP")
+r = get("https://esploradati.istat.it/databrowser/DWL/Servizi/DCSC_Occupancy_in_collective_accommodation.zip", timeout=900)
+if r is not None and r.content[:2] == b"PK":
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    for n in z.namelist()[:10]:
+        print("   ", n, z.getinfo(n).file_size); print("     ", z.read(n)[:600])
 print("######## PNRR")
-for u in ["https://www.italiadomani.gov.it/content/sogei-ng/it/it/catalogo-open-data/Progetti_del_PNRR.html",
-          "https://www.italiadomani.gov.it/content/sogei-ng/it/it/catalogo-open-data/localizzazione-dei-progetti-del-pnrr.html"]:
-    links(get(u), rx=r'(?:href|data-href|data-url)="([^"]+)"', filt=r"\.(csv|zip|xlsx|json)")
+for u in ["https://www.italiadomani.gov.it/content/sogei-ng/it/it/catalogo-open-data.html", "https://www.opencup.gov.it/portale/web/opencup/open-data"]:
+    r = get(u)
+    if r is not None and r.status_code == 200:
+        for m in sorted(set(re.findall(r'(?:href|data-[a-z-]+)="([^"]+\.(?:csv|zip|json))"', r.text)))[:30]: print("   ", m)
 print("######## BES")
-links(get("https://www.istat.it/it/benessere-e-sostenibilita/misure-del-benessere"), filt=r"\.(xlsx|zip|csv)|bes-dei-territori")
-print("######## CAPACITA FISCALE")
-r = get("https://www.finanze.gov.it/it/")
-links(r, filt=r"capacit|dati-e-statistiche")
-print("######## RIFIUTI ISPRA")
-r = get("https://www.catasto-rifiuti.isprambiente.it/get/getDettaglioComunale.csv.php?aa=2024")
-if r is not None: print("   ", r.content[:400])
-print("######## ANNCSU")
-r = S.get("https://anncsu.open.agenziaentrate.gov.it/age-inspire/opendata/anncsu/getds.php?STRAD_SARD", timeout=120,
-          headers={"Referer": "https://www.anncsu.gov.it/"}); print("   STRAD_SARD", r.status_code, len(r.content), r.content[:4])
-if r.content[:2] == b"PK":
-    z = zipfile.ZipFile(io.BytesIO(r.content)); n = z.namelist()[0]; print("   ", n, z.read(n)[:400])
-print("######## ISTAT DWL / TURISMO")
-r = get("https://esploradati.istat.it/SDMXWS/rest/dataflow/IT1/DF_BULK_DCSC_OCCUPCOLLE/latest?detail=full")
-if r is not None: print("   ", re.findall(r"<common:AnnotationText[^>]*>([^<]+)", r.text)[:10], re.findall(r"https?://[^\s<\"]+", r.text)[:10])
-links(get("https://esploradati.istat.it/databrowser/DWL/"), filt=r".")
-print("######## PREVISIONI / NIDI / MUR")
-links(get("https://demo.istat.it/app/?i=PRE"), filt=r"\.(zip|csv)")
-links(get("https://dati-ustat.mur.gov.it/dataset/"), filt=r"iscritt|dataset/")
+for u in ["https://www.istat.it/notizia/bes-dei-territori-edizione-2025/", "https://www.istat.it/notizia/bes-dei-territori-edizione-2024/"]:
+    r = get(u)
+    if r is not None and r.status_code == 200:
+        for m in sorted(set(re.findall(r'href="([^"]+\.(?:xlsx|zip|csv))"', r.text))): print("   ", m)
