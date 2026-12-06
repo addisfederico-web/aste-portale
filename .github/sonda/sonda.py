@@ -1,10 +1,12 @@
-import re, requests, io, csv
-S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36", "Accept-Language": "it-IT"})
-for u in ["https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Tributi-provinciali/regolamenti-e-tariffericerca/elenchi-generali-aggiornati-in-tempo-reale/",
-          "https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Tributi-provinciali/regolamenti-e-tariffericerca/ricerca-delibere-e-regolamenti-per-singola-provincia/"]:
-    r = S.get(u, timeout=60); print("--", r.status_code, u)
-    for l in sorted(set(re.findall(r'(?:href|src|action|data-[a-z]+)="([^"#]+)"', r.text))):
-        if not re.search(r"\.(css|png|jpg|svg|ico|woff2?)$", l) and not l.startswith("/it/") : print("   ", l)
-    for m in re.findall(r'(https?://[^"\'\s<>]+(?:php|csv|xls|json)[^"\'\s<>]*)', r.text)[:20]: print("   U", m)
-    t = re.sub(r"<script.*?</script>|<style.*?</style>", "", r.text, flags=re.S)
-    print("   TESTO:", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t))[3000:6500])
+import re, requests
+S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36"})
+for js in ["/export/system/modules/it.gov.sogei.tributi.formatters/resources/js/main.js", "/export/system/modules/it.gov.sogei.tributi.formatters/resources/js/regprov.js"]:
+    t = S.get("https://www.finanze.gov.it" + js, timeout=60).text
+    print("== JS", js, len(t))
+    for m in sorted(set(re.findall(r'["\'`]((?:https?:)?/[^"\'`\s]{6,200})["\'`]', t))): print("   URL", m)
+    for k in ["captcha", "ajax", "fetch(", "TEFA", "tefa", "anno", "elenc"]:
+        for m in list(re.finditer(re.escape(k), t))[:3]:
+            print(f"   [{k}]", t[max(0, m.start()-200):m.end()+200].replace("\n", " "))
+r = S.get("https://www.finanze.gov.it/it/fiscalita/fiscalita-regionale-e-locale/Tributi-provinciali/regolamenti-e-tariffericerca/elenchi-generali-aggiornati-in-tempo-reale/", timeout=60)
+i = r.text.find("Elenchi generali aggiornati in tempo r")
+print("== HTML intorno", re.sub(r"\s+", " ", r.text[i:i+5000]))
