@@ -1,0 +1,2 @@
+Carica qui gli export CSV della Banca Dati Aste Giudiziarie (pulsante "Esporta file", file ricerca_annunci.csv).
+Il workflow li unisce a dati/aste.csv e poi li toglie da questa cartella.
