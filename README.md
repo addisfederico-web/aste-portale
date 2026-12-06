@@ -22,6 +22,12 @@ Nota d'uso: riprendere foto, perizie e testi integrali richiede di verificare le
 
 ## Sfratti
 
-Provvedimenti di sfratto emessi (per morosità, finita locazione, necessità del locatore), richieste di esecuzione e sfratti eseguiti, per provincia (capoluogo e resto della provincia). Fonte: Ministero dell'Interno - Ufficio Centrale di Statistica, pubblicazione annuale.
+Provvedimenti di sfratto emessi per causa (necessità del locatore, finita locazione, morosità), separati tra comune capoluogo e resto della provincia, richieste di esecuzione e sfratti eseguiti, per provincia e regione dal 2004. Fonte: Ministero dell'Interno - Ufficio Centrale di Statistica, indagine INT 00004 "Procedure di rilascio di immobili ad uso abitativo" (pubblicazione annuale, livello minimo provinciale).
 
-Il sito della fonte non risponde ai server di GitHub, quindi il file annuale si carica a mano nella cartella `importa/sfratti/` (Excel, CSV o PDF): il workflow `sfratti.yml` lo converte in CSV in `dati/sfratti/` e conserva l'originale in `dati/sfratti/originali/`.
+| File | Contenuto |
+|---|---|
+| `dati/sfratti/sfratti_province.csv` | anno, provincia, codice e sigla Istat, provvedimenti per causa (capoluogo / resto provincia), totale, richieste di esecuzione, sfratti eseguiti |
+| `dati/sfratti/sfratti_regioni.csv` | stesse colonne per regione e per l'Italia |
+| `dati/sfratti/originali/` | file scaricati dal sito della fonte |
+
+Il sito della fonte non risponde ai server di GitHub: il file annuale (zip con Excel o PDF, così come scaricato) si carica a mano nella cartella `importa/sfratti/` e il workflow `sfratti.yml` ricostruisce le tabelle con tutti gli anni.
