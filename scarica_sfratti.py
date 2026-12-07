@@ -8,8 +8,12 @@ solo da tunnel cifrato e non può leggere né alterare i file.
 """
 from __future__ import annotations
 
+import html
+import io
+import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
@@ -88,7 +92,7 @@ def main() -> int:
     if not collega():
         print("Sito non raggiungibile oggi (né direttamente né tramite proxy): si riprova alla prossima esecuzione")
         return 0
-    coda, viste, file = [SITO], set(), {}
+    coda, viste, file, pubblicazioni = [SITO], set(), {}, {}
     while coda and len(viste) < MAX_PAGINE:
         u = coda.pop(0)
         if u in viste:
@@ -102,11 +106,15 @@ def main() -> int:
         print(f"  pagina {u}: HTTP {r.status_code}, {len(r.text)} caratteri")
         if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
             continue
-        if TEMA.search(unquote(u)) and "page=" not in u:  # DEBUG temporaneo
-            i = r.text.find("dati 2025")
-            for riga in r.text[max(0, i - 3000):i + 1500].splitlines():
-                if riga.strip():
-                    print("    html", riga.strip()[:300])
+        # pagina di un'indagine: ogni pubblicazione ha i pulsanti downloadFilesZip([file...], "titolo", ...)
+        # che il browser riunisce in uno zip "<titolo>.zip"
+        for lista, titolo in re.findall(r"downloadFilesZip\(\s*(\[[^\]]*\])\s*,\s*[\"'`]([^\"'`]+)[\"'`]", html.unescape(r.text)):
+            if TEMA.search(titolo):
+                try:
+                    urls = [urljoin(u, x) for x in json.loads(lista)]
+                except ValueError:
+                    continue
+                pubblicazioni[html.unescape(titolo).strip()] = urls
         for href, testo in re.findall(r'href="([^"#]+)"[^>]*>(.*?)</a>', r.text, re.S | re.I):
             testo = re.sub(r"<[^>]+>|\s+", " ", testo).strip()
             pieno = urljoin(u, href.replace("&amp;", "&"))
@@ -118,9 +126,34 @@ def main() -> int:
                     file[pieno] = testo
             elif NAVIGA.search(chiave) and pieno not in viste:
                 (coda.insert(0, pieno) if TEMA.search(chiave) else coda.append(pieno))
-    print(f"{len(viste)} pagine visitate, {len(file)} file sugli sfratti trovati")
+    print(f"{len(viste)} pagine visitate, {len(pubblicazioni)} pubblicazioni e {len(file)} file sugli sfratti trovati")
     IN.mkdir(parents=True, exist_ok=True)
     nuovi = 0
+    for titolo, urls in sorted(pubblicazioni.items()):
+        print(f"  {titolo}: {len(urls)} file")
+        nome = re.sub(r'[\\/:*?"<>|]+', "_", titolo) + ".zip"
+        anno = anno_dati(titolo)
+        if anno is None or anno in anni_presenti or (ORIG / nome).exists():
+            continue
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for url in urls:
+                try:
+                    r = sessione.get(url, timeout=(10, 300))
+                except requests.RequestException as e:
+                    print(f"  {url}: {e}")
+                    break
+                if r.status_code != 200:
+                    print(f"  {url}: HTTP {r.status_code}")
+                    break
+                z.writestr(unquote(url.rsplit("/", 1)[-1]), r.content)
+            else:
+                urls = None
+        if urls is not None:  # un file non scaricato: la pubblicazione si riprova la volta successiva
+            continue
+        (IN / nome).write_bytes(buf.getvalue())
+        print(f"  nuovo: {nome} ({len(buf.getvalue()) / 1e6:.1f} MB)")
+        nuovi += 1
     for url, testo in file.items():
         try:
             r = sessione.get(url, timeout=(10, 300))
