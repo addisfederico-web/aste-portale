@@ -102,6 +102,10 @@ def main() -> int:
         print(f"  pagina {u}: HTTP {r.status_code}, {len(r.text)} caratteri")
         if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
             continue
+        if TEMA.search(unquote(u)) and "page=" not in u:  # DEBUG temporaneo
+            for h in sorted(set(re.findall(r'(?:href|src|data-[a-z-]+)="([^"#]+)"', r.text))):
+                if not re.search(r"\.(css|js|png|svg|jpg|woff2?)(\?|$)|^/(core|themes|modules|libraries)/", h):
+                    print("    link", h[:200])
         for href, testo in re.findall(r'href="([^"#]+)"[^>]*>(.*?)</a>', r.text, re.S | re.I):
             testo = re.sub(r"<[^>]+>|\s+", " ", testo).strip()
             pieno = urljoin(u, href.replace("&amp;", "&"))
