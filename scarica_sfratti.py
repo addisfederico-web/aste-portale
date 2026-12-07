@@ -103,7 +103,6 @@ def main() -> int:
         except requests.RequestException as e:
             print(f"  {u}: {e}")
             continue
-        print(f"  pagina {u}: HTTP {r.status_code}, {len(r.text)} caratteri")
         if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
             continue
         # pagina di un'indagine: ogni pubblicazione ha i pulsanti downloadFilesZip([file...], "titolo", ...)
