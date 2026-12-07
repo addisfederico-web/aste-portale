@@ -17,16 +17,26 @@ def prova(u, t=(6, 25)):
         return e
 
 
+from collections import Counter
+esiti = Counter()
 r = prova(PAGINE[0])
 print("diretto:", getattr(r, "status_code", r))
-if getattr(r, "status_code", 0) != 200:
-    for riga in requests.get(PROXIFLY, timeout=60).text.split()[:150]:
+trovato = getattr(r, "status_code", 0) == 200
+if not trovato:
+    righe = requests.get(PROXIFLY, timeout=60).text.split()
+    print(len(righe), "proxy")
+    for riga in righe[:500]:
         u = riga.replace("socks5://", "socks5h://")
         S.proxies = {"http": u, "https": u}
         r = prova(PAGINE[0])
+        esiti[getattr(r, "status_code", type(r).__name__)] += 1
         if getattr(r, "status_code", 0) == 200:
-            print("proxy", u)
+            print("proxy", u, dict(esiti))
+            trovato = True
             break
+    print(dict(esiti))
+if not trovato:
+    raise SystemExit("nessun proxy")
 visti = set()
 coda = list(PAGINE)
 while coda and len(visti) < 40:
