@@ -1,7 +1,10 @@
 name: Importa sfratti
 
-# Parte quando si carica un file nella cartella importa/sfratti/ (o a mano da Actions).
+# Ogni lunedì cerca una nuova pubblicazione sul sito del Ministero; parte anche quando si carica un file
+# nella cartella importa/sfratti/ (o a mano da Actions).
 on:
+  schedule:
+    - cron: "41 6 * * 1"
   push:
     paths: ["importa/sfratti/**"]
   workflow_dispatch:
@@ -16,7 +19,7 @@ concurrency:
 jobs:
   importa:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -29,7 +32,11 @@ jobs:
       - name: Installa dipendenze
         run: |
           sudo apt-get install -y -q poppler-utils >/dev/null
-          pip install -q pandas openpyxl xlrd odfpy requests
+          pip install -q pandas openpyxl xlrd odfpy "requests[socks]"
+
+      - name: Scarica le pubblicazioni nuove
+        if: github.event_name != 'push'
+        run: python scarica_sfratti.py
 
       - name: Converti i file
         run: python importa_sfratti.py
